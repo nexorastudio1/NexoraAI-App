@@ -1,0 +1,29 @@
+-- Run this manually in the Supabase SQL Editor as the project owner.
+-- Replace the email with an already registered and verified administrator account.
+-- This is intentionally not exposed through the application or an API route.
+
+do $$
+declare
+  target_user_id uuid;
+begin
+  select id into target_user_id
+  from auth.users
+  where lower(email) = lower('replace-with-admin-email@example.com')
+  limit 1;
+
+  if target_user_id is null then
+    raise exception 'No account found for the configured administrator email.';
+  end if;
+
+  if not exists (
+    select 1 from auth.users
+    where id = target_user_id and email_confirmed_at is not null
+  ) then
+    raise exception 'Verify the administrator account email before assigning the role.';
+  end if;
+
+  insert into public.user_roles (user_id, role)
+  values (target_user_id, 'admin')
+  on conflict (user_id) do nothing;
+end;
+$$;
